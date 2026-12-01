@@ -30,13 +30,12 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      gap: 16px;
+      gap: 14px;
     }
 
     h1 { font-size: 1.5rem; letter-spacing: 0.5px; }
     .sub { color: var(--muted); font-size: 0.85rem; text-align: center; max-width: 380px; }
 
-    /* Lobby / Online Controls */
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -48,7 +47,7 @@
       flex-direction: column;
       gap: 10px;
     }
-    .row { display: flex; gap: 8px; }
+    .row { display: flex; gap: 8px; align-items: center; }
     button {
       background: var(--accent);
       color: #fff;
@@ -63,6 +62,14 @@
     }
     button:hover { opacity: 0.9; }
     button.secondary { background: var(--cell); border: 1px solid var(--border); color: var(--text); }
+    button.copy-btn {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      background: var(--cell);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
     input {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -76,6 +83,19 @@
       letter-spacing: 2px;
     }
 
+    .room-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: var(--accent);
+    }
+
     .status {
       text-align: center;
       font-weight: 600;
@@ -86,7 +106,6 @@
       font-size: 0.95rem;
     }
 
-    /* Board */
     .board {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -114,7 +133,6 @@
     .cell.valid { border-color: var(--accent); background: #2f2824; }
     .cell.win { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.25); }
 
-    /* Pieces */
     .piece {
       border-radius: 50%;
       display: flex;
@@ -145,7 +163,6 @@
       transform: scale(1.06);
     }
 
-    /* Reserves */
     .dock {
       display: flex;
       justify-content: space-between;
@@ -170,7 +187,6 @@
   <h1>Gobblet</h1>
   <p class="sub">Bigger pieces can cover smaller ones. Get 3 in a row to win.</p>
 
-  <!-- Multiplayer / Mode Bar -->
   <div class="panel">
     <div class="row">
       <button id="createBtn" onclick="createRoom()">Play Online (Host)</button>
@@ -180,42 +196,64 @@
       <input id="codeInput" placeholder="CODE" maxlength="5" />
       <button class="secondary" onclick="joinRoom()">Join Room</button>
     </div>
-    <div id="roomInfo" style="font-size:0.85rem; color:var(--accent); text-align:center; display:none;"></div>
+    <div class="room-bar" id="roomBar">
+      <span id="roomText"></span>
+      <button class="copy-btn" id="copyBtn" onclick="copyCode()" style="display:none;">Copy</button>
+    </div>
   </div>
 
   <div class="status" id="status">Black's Turn</div>
 
-  <!-- Off-White Reserve -->
   <div class="dock">
     <div class="dock-label" id="whiteLabel">Off-White</div>
     <div class="pieces-row" id="whiteReserve"></div>
   </div>
 
-  <!-- 3x3 Board -->
   <div class="board" id="board"></div>
 
-  <!-- Black Reserve -->
   <div class="dock">
     <div class="dock-label" id="blackLabel">Black</div>
     <div class="pieces-row" id="blackReserve"></div>
   </div>
 
 <script>
-  // State: 9 cells, each is a stack of { player: 'black'|'white', size: 1|2|3 }
   let board = Array.from({ length: 9 }, () => []);
   let reserves = {
     black: [3, 3, 2, 2, 1, 1],
     white: [3, 3, 2, 2, 1, 1]
   };
   let turn = 'black';
-  let selected = null; // { source: 'reserve'|'board', index: number, size: number }
+  let selected = null;
   let winner = null;
   let winLine = [];
 
-  // Online WebRTC state
   let peer = null;
   let conn = null;
-  let myRole = null; // 'black' | 'white' | null (local)
+  let myRole = null;
+  let activeCode = '';
+  let connectTimer = null;
+
+  // Multi-STUN + OpenRelay TURN config so mobile networks & strict routers connect reliably
+  const PEER_CONFIG = {
+    debug: 0,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:global.stun.twilio.com:3478' },
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        }
+      ]
+    }
+  };
 
   const LINES = [
     [0,1,2],[3,4,5],[6,7,8],
@@ -246,22 +284,18 @@
 
     const top = topPiece(cellIdx);
 
-    // If a piece is selected, try placing/moving it here
     if (selected) {
-      // Deselect if clicking the same board piece
       if (selected.source === 'board' && selected.index === cellIdx) {
         selected = null;
         render();
         return;
       }
-
       if (canPlace(cellIdx, selected.size)) {
         applyMove(selected, cellIdx, true);
         return;
       }
     }
 
-    // Otherwise, select own top piece on the board to move it
     if (top && top.player === turn) {
       selected = { source: 'board', index: cellIdx, size: top.size };
       render();
@@ -290,7 +324,6 @@
   }
 
   function checkWinner() {
-    // Check both players (moving a piece can uncover an opponent's 3-in-a-row)
     let found = [];
     for (const line of LINES) {
       const p0 = topPiece(line[0]);
@@ -301,7 +334,6 @@
       }
     }
     if (found.length) {
-      // If uncovering created a win for the opponent, they win; otherwise current player wins
       const oppWin = found.find(w => w.player !== turn);
       const result = oppWin || found[0];
       winner = result.player;
@@ -320,30 +352,51 @@
   }
 
   function resetLocal() {
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
     if (peer) { peer.destroy(); peer = null; conn = null; }
     myRole = null;
-    document.getElementById('roomInfo').style.display = 'none';
+    activeCode = '';
+    document.getElementById('roomBar').style.display = 'none';
+    document.getElementById('copyBtn').style.display = 'none';
     resetState();
   }
 
-  // --- PeerJS Online Setup ---
+  function setRoomUI(text, showCopy = false) {
+    const bar = document.getElementById('roomBar');
+    bar.style.display = 'flex';
+    document.getElementById('roomText').innerHTML = text;
+    document.getElementById('copyBtn').style.display = showCopy ? 'inline-block' : 'none';
+  }
+
+  function copyCode() {
+    if (!activeCode) return;
+    navigator.clipboard.writeText(activeCode).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 1500);
+    });
+  }
+
   function createRoom() {
     resetLocal();
-    const code = Math.random().toString(36).substring(2, 7).toUpperCase();
-    const info = document.getElementById('roomInfo');
-    info.style.display = 'block';
-    info.textContent = 'Creating room...';
+    activeCode = Math.random().toString(36).substring(2, 7).toUpperCase();
+    setRoomUI('Creating room...', false);
 
-    peer = new Peer('gobblet-' + code);
+    peer = new Peer('gobblet-' + activeCode, PEER_CONFIG);
     peer.on('open', () => {
       myRole = 'black';
-      info.innerHTML = `Room Code: <b>${code}</b> — Send this to her! (You are Black)`;
+      setRoomUI(`Room Code: <b>${activeCode}</b> (You are Black)`, true);
       render();
     });
     peer.on('connection', (connection) => {
       conn = connection;
       setupConnection();
-      info.innerHTML = `Connected! Room: <b>${code}</b> — You are Black`;
+      conn.on('open', () => {
+        setRoomUI(`Connected! Room: <b>${activeCode}</b> (Black)`, true);
+      });
+    });
+    peer.on('error', (err) => {
+      setRoomUI(`Error: ${err.type}. Tap Host again.`, false);
     });
   }
 
@@ -351,19 +404,30 @@
     const code = document.getElementById('codeInput').value.trim().toUpperCase();
     if (!code) return;
     resetLocal();
-    const info = document.getElementById('roomInfo');
-    info.style.display = 'block';
-    info.textContent = 'Connecting...';
+    activeCode = code;
+    setRoomUI('Connecting...', false);
 
-    peer = new Peer();
+    peer = new Peer(PEER_CONFIG);
     peer.on('open', () => {
-      conn = peer.connect('gobblet-' + code);
+      conn = peer.connect('gobblet-' + code, { reliable: true });
       myRole = 'white';
       setupConnection();
+
+      connectTimer = setTimeout(() => {
+        if (!conn || !conn.open) {
+          setRoomUI('Timed out. Check code or retry Join.', false);
+        }
+      }, 10000);
+
       conn.on('open', () => {
-        info.innerHTML = `Connected to <b>${code}</b>! You are Off-White`;
+        clearTimeout(connectTimer);
+        setRoomUI(`Connected to <b>${code}</b>! (Off-White)`, true);
         render();
       });
+    });
+    peer.on('error', (err) => {
+      clearTimeout(connectTimer);
+      setRoomUI(`Could not connect (${err.type}). Check code.`, false);
     });
   }
 
@@ -375,10 +439,12 @@
         resetState();
       }
     });
+    conn.on('close', () => {
+      setRoomUI('Opponent disconnected.', false);
+    });
   }
 
   function render() {
-    // Status text
     const statusEl = document.getElementById('status');
     const name = p => p === 'black' ? 'Black' : 'Off-White';
     if (winner) {
@@ -392,7 +458,6 @@
     document.getElementById('blackLabel').textContent = myRole === 'black' ? 'Black (You)' : 'Black';
     document.getElementById('whiteLabel').textContent = myRole === 'white' ? 'Off-White (You)' : 'Off-White';
 
-    // Render Reserves
     ['black', 'white'].forEach(player => {
       const container = document.getElementById(player + 'Reserve');
       container.innerHTML = '';
@@ -406,7 +471,6 @@
       });
     });
 
-    // Render Board
     const boardEl = document.getElementById('board');
     boardEl.innerHTML = '';
     for (let i = 0; i < 9; i++) {
