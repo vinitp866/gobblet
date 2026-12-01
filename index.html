@@ -103,15 +103,21 @@
       background: var(--surface);
       border: 1px solid var(--border);
       font-size: 0.95rem;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
+    /* Fixed-shape 3x3 board */
     .board {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
       gap: 10px;
-      width: 100%;
-      max-width: 360px;
-      aspect-ratio: 1;
+      width: 336px;
+      height: 336px;
+      flex-shrink: 0;
       background: var(--surface);
       padding: 12px;
       border-radius: 16px;
@@ -120,26 +126,33 @@
     .cell {
       background: var(--cell);
       border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
       position: relative;
-      transition: transform 0.1s, border-color 0.15s;
+      cursor: pointer;
       border: 2px solid transparent;
+      overflow: hidden;
+      min-width: 0;
+      min-height: 0;
     }
     .cell:hover { border-color: #555; }
     .cell.valid { border-color: var(--accent); background: #2f2824; }
     .cell.win { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.25); }
 
+    /* Pieces */
     .piece {
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 700;
-      transition: transform 0.15s, box-shadow 0.15s;
+      transition: transform 0.12s, box-shadow 0.12s;
       user-select: none;
+      flex-shrink: 0;
+    }
+    .board .piece {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
     }
     .piece.black {
       background: radial-gradient(circle at 30% 30%, #3a3a3a, var(--black-piece));
@@ -153,32 +166,53 @@
       color: #555;
       box-shadow: 0 6px 12px rgba(0,0,0,0.4);
     }
-    .piece.s1 { width: 38px; height: 38px; font-size: 0.7rem; }
-    .piece.s2 { width: 62px; height: 62px; font-size: 0.8rem; }
-    .piece.s3 { width: 86px; height: 86px; font-size: 0.9rem; }
-    .piece.selected {
-      outline: 3px solid var(--accent);
-      outline-offset: 3px;
-      transform: scale(1.06);
+    .board .piece.s1 { width: 34px; height: 34px; font-size: 0.7rem; }
+    .board .piece.s2 { width: 56px; height: 56px; font-size: 0.8rem; }
+    .board .piece.s3 { width: 78px; height: 78px; font-size: 0.9rem; }
+    .board .piece.selected {
+      box-shadow: 0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,0.6);
+      transform: translate(-50%, -50%) scale(1.05);
     }
 
+    /* Fixed-height Reserves */
     .dock {
       display: flex;
       justify-content: space-between;
       align-items: center;
       width: 100%;
       max-width: 380px;
+      height: 82px;
+      flex-shrink: 0;
       background: var(--surface);
       padding: 10px 14px;
       border-radius: 14px;
       border: 1px solid var(--border);
     }
-    .dock-label { font-size: 0.8rem; color: var(--muted); width: 70px; }
-    .pieces-row { display: flex; gap: 8px; align-items: center; justify-content: center; flex: 1; min-height: 68px; }
-    .pieces-row .piece.s3 { width: 58px; height: 58px; }
-    .pieces-row .piece.s2 { width: 44px; height: 44px; }
-    .pieces-row .piece.s1 { width: 30px; height: 30px; }
+    .dock-label { font-size: 0.8rem; color: var(--muted); width: 76px; flex-shrink: 0; }
+    .pieces-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      height: 62px;
+      overflow: hidden;
+    }
+    .pieces-row .piece.s3 { width: 54px; height: 54px; font-size: 0.85rem; }
+    .pieces-row .piece.s2 { width: 42px; height: 42px; font-size: 0.75rem; }
+    .pieces-row .piece.s1 { width: 30px; height: 30px; font-size: 0.68rem; }
     .pieces-row .piece { cursor: pointer; }
+    .pieces-row .piece.selected {
+      box-shadow: 0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,0.6);
+      transform: scale(1.05);
+    }
+
+    @media (max-width: 380px) {
+      .board { width: 300px; height: 300px; gap: 8px; padding: 10px; }
+      .board .piece.s1 { width: 30px; height: 30px; }
+      .board .piece.s2 { width: 50px; height: 50px; }
+      .board .piece.s3 { width: 70px; height: 70px; }
+    }
   </style>
 </head>
 <body>
