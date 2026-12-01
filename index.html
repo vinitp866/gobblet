@@ -233,24 +233,16 @@
   let activeCode = '';
   let connectTimer = null;
 
-  // Multi-STUN + OpenRelay TURN config so mobile networks & strict routers connect reliably
   const PEER_CONFIG = {
-    debug: 0,
+    host: '0.peerjs.com',
+    port: 443,
+    path: '/',
+    secure: true,
     config: {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:global.stun.twilio.com:3478' },
-        {
-          urls: 'turn:openrelay.metered.ca:80',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        },
-        {
-          urls: 'turn:openrelay.metered.ca:443',
-          username: 'openrelayproject',
-          credential: 'openrelayproject'
-        }
+        { urls: 'stun:stun2.l.google.com:19302' }
       ]
     }
   };
@@ -385,7 +377,7 @@
     peer = new Peer('gobblet-' + activeCode, PEER_CONFIG);
     peer.on('open', () => {
       myRole = 'black';
-      setRoomUI(`Room Code: <b>${activeCode}</b> (You are Black)`, true);
+      setRoomUI(`Room Code: <b>${activeCode}</b> (Black)`, true);
       render();
     });
     peer.on('connection', (connection) => {
@@ -415,9 +407,9 @@
 
       connectTimer = setTimeout(() => {
         if (!conn || !conn.open) {
-          setRoomUI('Timed out. Check code or retry Join.', false);
+          setRoomUI('Timed out. Check code or try again.', false);
         }
-      }, 10000);
+      }, 15000);
 
       conn.on('open', () => {
         clearTimeout(connectTimer);
