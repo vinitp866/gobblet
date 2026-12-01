@@ -15,8 +15,8 @@
       --accent: #d97757;
       --black-piece: #181818;
       --black-ring: #525252;
-      --white-piece: #f5f0e6;
-      --white-ring: #d6cfc2;
+      --white-piece: #ffffff;
+      --white-ring: #d6d3cd;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -98,7 +98,7 @@
     .status {
       text-align: center;
       font-weight: 600;
-      padding: 8px 14px;
+      padding: 8px 16px;
       border-radius: 99px;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -107,6 +107,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .status.my-turn {
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(217, 119, 87, 0.25);
     }
 
     /* Fixed-shape 3x3 board */
@@ -161,9 +166,9 @@
       box-shadow: 0 6px 12px rgba(0,0,0,0.6);
     }
     .piece.white {
-      background: radial-gradient(circle at 30% 30%, #ffffff, var(--white-piece));
+      background: radial-gradient(circle at 30% 30%, #ffffff, #eceae4);
       border: 3px solid var(--white-ring);
-      color: #555;
+      color: #444;
       box-shadow: 0 6px 12px rgba(0,0,0,0.4);
     }
     .board .piece.s1 { width: 34px; height: 34px; font-size: 0.7rem; }
@@ -186,10 +191,25 @@
       background: var(--surface);
       padding: 10px 12px;
       border-radius: 14px;
-      border: 1px solid var(--border);
+      border: 2px solid var(--border);
       gap: 8px;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
     }
-    .dock-label { font-size: 0.78rem; color: var(--muted); width: 68px; flex-shrink: 0; }
+    .dock.active-turn {
+      border-color: var(--accent);
+      background: #26221f;
+      box-shadow: 0 0 16px rgba(217, 119, 87, 0.25);
+    }
+    .dock-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      width: 72px;
+      flex-shrink: 0;
+      font-weight: 600;
+    }
+    .dock.active-turn .dock-label {
+      color: var(--accent);
+    }
     .pieces-row {
       display: flex;
       gap: 6px;
@@ -218,7 +238,7 @@
       .board .piece.s2 { width: 50px; height: 50px; }
       .board .piece.s3 { width: 70px; height: 70px; }
       .dock { padding: 8px 10px; gap: 6px; }
-      .dock-label { width: 58px; font-size: 0.72rem; }
+      .dock-label { width: 62px; font-size: 0.72rem; }
       .pieces-row { gap: 5px; }
       .pieces-row .piece.s3 { width: 42px; height: 42px; font-size: 0.78rem; }
       .pieces-row .piece.s2 { width: 32px; height: 32px; font-size: 0.68rem; }
@@ -248,16 +268,18 @@
 
   <div class="status" id="status">Black's Turn</div>
 
-  <div class="dock">
-    <div class="dock-label" id="whiteLabel">Off-White</div>
-    <div class="pieces-row" id="whiteReserve"></div>
+  <!-- Top Dock (Always current user's pieces in online mode) -->
+  <div class="dock" id="topDock">
+    <div class="dock-label" id="topLabel">Black</div>
+    <div class="pieces-row" id="topReserve"></div>
   </div>
 
   <div class="board" id="board"></div>
 
-  <div class="dock">
-    <div class="dock-label" id="blackLabel">Black</div>
-    <div class="pieces-row" id="blackReserve"></div>
+  <!-- Bottom Dock (Opponent's pieces) -->
+  <div class="dock" id="bottomDock">
+    <div class="dock-label" id="bottomLabel">White</div>
+    <div class="pieces-row" id="bottomReserve"></div>
   </div>
 
 <script>
@@ -441,7 +463,7 @@
           render();
         } else if (pkt.type === 'ACK') {
           connected = true;
-          setRoomUI(`Connected to <b>${code}</b>! (Off-White)`, true);
+          setRoomUI(`Connected to <b>${code}</b>! (White)`, true);
           render();
         } else if (pkt.type === 'MOVE') {
           applyMove(pkt.move, pkt.targetIdx, false);
@@ -467,7 +489,7 @@
     resetLocal();
     activeCode = code;
     myRole = 'white';
-    setRoomUI(`Room: <b>${code}</b> (Off-White)`, true);
+    setRoomUI(`Room: <b>${code}</b> (White)`, true);
 
     subscribeRoom(code, () => {
       sendPacket({ type: 'JOIN' });
@@ -475,32 +497,52 @@
     render();
   }
 
+  function renderDock(dockId, labelId, reserveId, player) {
+    const dockEl = document.getElementById(dockId);
+    const labelEl = document.getElementById(labelId);
+    const container = document.getElementById(reserveId);
+
+    const isTurn = !winner && turn === player;
+    dockEl.classList.toggle('active-turn', isTurn);
+
+    const title = player === 'black' ? 'Black' : 'White';
+    labelEl.textContent = myRole === player ? `${title} (You)` : title;
+
+    container.innerHTML = '';
+    reserves[player].forEach((size, idx) => {
+      const el = document.createElement('div');
+      const isSel = selected && selected.source === 'reserve' && turn === player && selected.index === idx;
+      el.className = `piece ${player} s${size} ${isSel ? 'selected' : ''}`;
+      el.textContent = size === 3 ? 'L' : size === 2 ? 'M' : 'S';
+      el.onclick = () => selectFromReserve(player, idx);
+      container.appendChild(el);
+    });
+  }
+
   function render() {
     const statusEl = document.getElementById('status');
-    const name = p => p === 'black' ? 'Black' : 'Off-White';
+    const name = p => p === 'black' ? 'Black' : 'White';
+
     if (winner) {
+      statusEl.classList.remove('my-turn');
       statusEl.innerHTML = `${name(winner)} Wins! <button style="margin-left:10px;padding:4px 10px;font-size:0.8rem;" onclick="triggerRematch()">Rematch</button>`;
     } else if (myRole) {
-      statusEl.textContent = turn === myRole ? `Your Turn (${name(myRole)})` : `Waiting for ${name(turn)}...`;
+      const isMyTurn = turn === myRole;
+      statusEl.classList.toggle('my-turn', isMyTurn);
+      statusEl.textContent = isMyTurn
+        ? `Your (${name(myRole)}) Turn`
+        : `Opponent's (${name(turn)}) Turn...`;
     } else {
-      statusEl.textContent = `${name(turn)}'s Turn`;
+      statusEl.classList.add('my-turn');
+      statusEl.textContent = `Your (${name(turn)}) Turn`;
     }
 
-    document.getElementById('blackLabel').textContent = myRole === 'black' ? 'Black (You)' : 'Black';
-    document.getElementById('whiteLabel').textContent = myRole === 'white' ? 'Off-White (You)' : 'Off-White';
+    // Keep local player's pieces on top of the board
+    const topPlayer = myRole === 'white' ? 'white' : 'black';
+    const bottomPlayer = topPlayer === 'white' ? 'black' : 'white';
 
-    ['black', 'white'].forEach(player => {
-      const container = document.getElementById(player + 'Reserve');
-      container.innerHTML = '';
-      reserves[player].forEach((size, idx) => {
-        const el = document.createElement('div');
-        const isSel = selected && selected.source === 'reserve' && turn === player && selected.index === idx;
-        el.className = `piece ${player} s${size} ${isSel ? 'selected' : ''}`;
-        el.textContent = size === 3 ? 'L' : size === 2 ? 'M' : 'S';
-        el.onclick = () => selectFromReserve(player, idx);
-        container.appendChild(el);
-      });
-    });
+    renderDock('topDock', 'topLabel', 'topReserve', topPlayer);
+    renderDock('bottomDock', 'bottomLabel', 'bottomReserve', bottomPlayer);
 
     const boardEl = document.getElementById('board');
     boardEl.innerHTML = '';
