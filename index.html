@@ -32,7 +32,29 @@
       gap: 12px;
     }
 
+    .top-bar {
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
     h1 { font-size: 1.5rem; letter-spacing: 0.5px; }
+    .bubu-btn {
+      flex: 0 0 auto;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .bubu-btn.active {
+      background: #33221d;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     .sub { color: var(--muted); font-size: 0.85rem; text-align: center; max-width: 380px; }
 
     .panel {
@@ -152,6 +174,7 @@
       transition: transform 0.12s, box-shadow 0.12s;
       user-select: none;
       flex-shrink: 0;
+      line-height: 1;
     }
     .board .piece {
       position: absolute;
@@ -171,9 +194,12 @@
       color: #444;
       box-shadow: 0 6px 12px rgba(0,0,0,0.4);
     }
-    .board .piece.s1 { width: 34px; height: 34px; font-size: 0.7rem; }
-    .board .piece.s2 { width: 56px; height: 56px; font-size: 0.8rem; }
-    .board .piece.s3 { width: 78px; height: 78px; font-size: 0.9rem; }
+    .board .piece.s1 { width: 34px; height: 34px; font-size: 0.72rem; }
+    .board .piece.s2 { width: 56px; height: 56px; font-size: 0.9rem; }
+    .board .piece.s3 { width: 78px; height: 78px; font-size: 1.15rem; }
+    body.bubu .board .piece.s1 { font-size: 0.95rem; }
+    body.bubu .board .piece.s2 { font-size: 1.35rem; }
+    body.bubu .board .piece.s3 { font-size: 1.85rem; }
     .board .piece.selected {
       box-shadow: 0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,0.6);
       transform: translate(-50%, -50%) scale(1.05);
@@ -223,9 +249,12 @@
       scrollbar-width: none;
     }
     .pieces-row::-webkit-scrollbar { display: none; }
-    .pieces-row .piece.s3 { width: 48px; height: 48px; font-size: 0.82rem; }
-    .pieces-row .piece.s2 { width: 36px; height: 36px; font-size: 0.72rem; }
+    .pieces-row .piece.s3 { width: 48px; height: 48px; font-size: 0.85rem; }
+    .pieces-row .piece.s2 { width: 36px; height: 36px; font-size: 0.75rem; }
     .pieces-row .piece.s1 { width: 26px; height: 26px; font-size: 0.65rem; }
+    body.bubu .pieces-row .piece.s3 { font-size: 1.3rem; }
+    body.bubu .pieces-row .piece.s2 { font-size: 1rem; }
+    body.bubu .pieces-row .piece.s1 { font-size: 0.8rem; }
     .pieces-row .piece { cursor: pointer; }
     .pieces-row .piece.selected {
       box-shadow: 0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,0.6);
@@ -243,12 +272,18 @@
       .pieces-row .piece.s3 { width: 42px; height: 42px; font-size: 0.78rem; }
       .pieces-row .piece.s2 { width: 32px; height: 32px; font-size: 0.68rem; }
       .pieces-row .piece.s1 { width: 24px; height: 24px; font-size: 0.62rem; }
+      body.bubu .pieces-row .piece.s3 { font-size: 1.15rem; }
+      body.bubu .pieces-row .piece.s2 { font-size: 0.9rem; }
+      body.bubu .pieces-row .piece.s1 { font-size: 0.72rem; }
     }
   </style>
 </head>
 <body>
 
-  <h1>Gobblet</h1>
+  <div class="top-bar">
+    <h1>Gobblet</h1>
+    <button class="bubu-btn" id="bubuBtn" onclick="toggleBubu()">Bubu</button>
+  </div>
   <p class="sub">Bigger pieces can cover smaller ones. Get 3 in a row to win.</p>
 
   <div class="panel">
@@ -292,6 +327,7 @@
   let selected = null;
   let winner = null;
   let winLine = [];
+  let bubuMode = false;
 
   let myRole = null;
   let activeCode = '';
@@ -302,11 +338,28 @@
 
   const CHANNEL_PREFIX = 'gobblet_vinitp866_room_';
 
+  const BUBU_ICONS = {
+    white: { 1: '🩲', 2: '🩳', 3: '👖' },
+    black: { 1: '👙', 2: '🩱', 3: '👗' }
+  };
+
   const LINES = [
     [0,1,2],[3,4,5],[6,7,8],
     [0,3,6],[1,4,7],[2,5,8],
     [0,4,8],[2,4,6]
   ];
+
+  function pieceLabel(player, size) {
+    if (bubuMode) return BUBU_ICONS[player][size];
+    return size === 3 ? 'L' : size === 2 ? 'M' : 'S';
+  }
+
+  function toggleBubu() {
+    bubuMode = !bubuMode;
+    document.body.classList.toggle('bubu', bubuMode);
+    document.getElementById('bubuBtn').classList.toggle('active', bubuMode);
+    render();
+  }
 
   function topPiece(cellIdx) {
     const stack = board[cellIdx];
@@ -513,7 +566,7 @@
       const el = document.createElement('div');
       const isSel = selected && selected.source === 'reserve' && turn === player && selected.index === idx;
       el.className = `piece ${player} s${size} ${isSel ? 'selected' : ''}`;
-      el.textContent = size === 3 ? 'L' : size === 2 ? 'M' : 'S';
+      el.textContent = pieceLabel(player, size);
       el.onclick = () => selectFromReserve(player, idx);
       container.appendChild(el);
     });
@@ -537,7 +590,6 @@
       statusEl.textContent = `Your (${name(turn)}) Turn`;
     }
 
-    // Keep local player's pieces on top of the board
     const topPlayer = myRole === 'white' ? 'white' : 'black';
     const bottomPlayer = topPlayer === 'white' ? 'black' : 'white';
 
@@ -557,7 +609,7 @@
         const p = document.createElement('div');
         const isSel = selected && selected.source === 'board' && selected.index === i;
         p.className = `piece ${top.player} s${top.size} ${isSel ? 'selected' : ''}`;
-        p.textContent = top.size === 3 ? 'L' : top.size === 2 ? 'M' : 'S';
+        p.textContent = pieceLabel(top.player, top.size);
         cell.appendChild(p);
       }
       boardEl.appendChild(cell);
