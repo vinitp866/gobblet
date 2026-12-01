@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gobblet — Nested Tic-Tac-Toe</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #141413;
@@ -193,7 +192,7 @@
       <button class="secondary" onclick="resetLocal()">Local 2P</button>
     </div>
     <div class="row">
-      <input id="codeInput" placeholder="CODE" maxlength="5" />
+      <input id="codeInput" placeholder="CODE" maxlength="6" />
       <button class="secondary" onclick="joinRoom()">Join Room</button>
     </div>
     <div class="room-bar" id="roomBar">
@@ -227,25 +226,14 @@
   let winner = null;
   let winLine = [];
 
-  let peer = null;
-  let conn = null;
   let myRole = null;
   let activeCode = '';
-  let connectTimer = null;
+  let clientId = Math.random().toString(36).substring(2, 10);
+  let eventSource = null;
+  let connected = false;
+  let seenMsgIds = new Set();
 
-  const PEER_CONFIG = {
-    host: '0.peerjs.com',
-    port: 443,
-    path: '/',
-    secure: true,
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
-      ]
-    }
-  };
+  const CHANNEL_PREFIX = 'gobblet_vinitp866_room_';
 
   const LINES = [
     [0,1,2],[3,4,5],[6,7,8],
@@ -310,8 +298,8 @@
     }
     render();
 
-    if (broadcast && conn && conn.open) {
-      conn.send({ type: 'MOVE', move, targetIdx });
+    if (broadcast && myRole) {
+      sendPacket({ type: 'MOVE', move, targetIdx });
     }
   }
 
@@ -344,10 +332,11 @@
   }
 
   function resetLocal() {
-    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
-    if (peer) { peer.destroy(); peer = null; conn = null; }
+    if (eventSource) { eventSource.close(); eventSource = null; }
     myRole = null;
     activeCode = '';
+    connected = false;
+    seenMsgIds.clear();
     document.getElementById('roomBar').style.display = 'none';
     document.getElementById('copyBtn').style.display = 'none';
     resetState();
@@ -369,27 +358,62 @@
     });
   }
 
+  function topicUrl(code) {
+    return `https://ntfy.sh/${CHANNEL_PREFIX}${code.toLowerCase()}`;
+  }
+
+  function sendPacket(payload) {
+    if (!activeCode) return;
+    const msgId = Math.random().toString(36).substring(2, 12);
+    seenMsgIds.add(msgId);
+    fetch(topicUrl(activeCode), {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, sender: clientId, msgId })
+    }).catch(() => {});
+  }
+
+  function subscribeRoom(code, onReady) {
+    if (eventSource) eventSource.close();
+    eventSource = new EventSource(`${topicUrl(code)}/sse?since=5s`);
+
+    eventSource.onopen = () => {
+      if (onReady) onReady();
+    };
+
+    eventSource.onmessage = (event) => {
+      try {
+        const outer = JSON.parse(event.data);
+        if (outer.event !== 'message' || !outer.message) return;
+        const pkt = JSON.parse(outer.message);
+        if (!pkt || pkt.sender === clientId) return;
+        if (pkt.msgId && seenMsgIds.has(pkt.msgId)) return;
+        if (pkt.msgId) seenMsgIds.add(pkt.msgId);
+
+        if (pkt.type === 'JOIN') {
+          connected = true;
+          setRoomUI(`Connected! Room: <b>${code}</b> (Black)`, true);
+          sendPacket({ type: 'ACK' });
+          render();
+        } else if (pkt.type === 'ACK') {
+          connected = true;
+          setRoomUI(`Connected to <b>${code}</b>! (Off-White)`, true);
+          render();
+        } else if (pkt.type === 'MOVE') {
+          applyMove(pkt.move, pkt.targetIdx, false);
+        } else if (pkt.type === 'RESET') {
+          resetState();
+        }
+      } catch (_) {}
+    };
+  }
+
   function createRoom() {
     resetLocal();
     activeCode = Math.random().toString(36).substring(2, 7).toUpperCase();
-    setRoomUI('Creating room...', false);
-
-    peer = new Peer('gobblet-' + activeCode, PEER_CONFIG);
-    peer.on('open', () => {
-      myRole = 'black';
-      setRoomUI(`Room Code: <b>${activeCode}</b> (Black)`, true);
-      render();
-    });
-    peer.on('connection', (connection) => {
-      conn = connection;
-      setupConnection();
-      conn.on('open', () => {
-        setRoomUI(`Connected! Room: <b>${activeCode}</b> (Black)`, true);
-      });
-    });
-    peer.on('error', (err) => {
-      setRoomUI(`Error: ${err.type}. Tap Host again.`, false);
-    });
+    myRole = 'black';
+    setRoomUI(`Room Code: <b>${activeCode}</b> (Black)`, true);
+    subscribeRoom(activeCode);
+    render();
   }
 
   function joinRoom() {
@@ -397,43 +421,13 @@
     if (!code) return;
     resetLocal();
     activeCode = code;
-    setRoomUI('Connecting...', false);
+    myRole = 'white';
+    setRoomUI(`Room: <b>${code}</b> (Off-White)`, true);
 
-    peer = new Peer(PEER_CONFIG);
-    peer.on('open', () => {
-      conn = peer.connect('gobblet-' + code, { reliable: true });
-      myRole = 'white';
-      setupConnection();
-
-      connectTimer = setTimeout(() => {
-        if (!conn || !conn.open) {
-          setRoomUI('Timed out. Check code or try again.', false);
-        }
-      }, 15000);
-
-      conn.on('open', () => {
-        clearTimeout(connectTimer);
-        setRoomUI(`Connected to <b>${code}</b>! (Off-White)`, true);
-        render();
-      });
+    subscribeRoom(code, () => {
+      sendPacket({ type: 'JOIN' });
     });
-    peer.on('error', (err) => {
-      clearTimeout(connectTimer);
-      setRoomUI(`Could not connect (${err.type}). Check code.`, false);
-    });
-  }
-
-  function setupConnection() {
-    conn.on('data', (data) => {
-      if (data.type === 'MOVE') {
-        applyMove(data.move, data.targetIdx, false);
-      } else if (data.type === 'RESET') {
-        resetState();
-      }
-    });
-    conn.on('close', () => {
-      setRoomUI('Opponent disconnected.', false);
-    });
+    render();
   }
 
   function render() {
@@ -485,7 +479,7 @@
 
   function triggerRematch() {
     resetState();
-    if (conn && conn.open) conn.send({ type: 'RESET' });
+    if (myRole) sendPacket({ type: 'RESET' });
   }
 
   render();
