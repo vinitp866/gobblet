@@ -29,7 +29,7 @@
       align-items: center;
       justify-content: center;
       padding: 14px;
-      gap: 12px;
+      gap: 10px;
     }
 
     .top-bar {
@@ -38,9 +38,11 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
-    h1 { font-size: 1.5rem; letter-spacing: 0.5px; }
-    .bubu-btn {
+    h1 { font-size: 1.45rem; letter-spacing: 0.5px; }
+    .top-controls { display: flex; gap: 6px; align-items: center; }
+    .pill-btn {
       flex: 0 0 auto;
       padding: 5px 10px;
       font-size: 0.78rem;
@@ -48,36 +50,38 @@
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
     }
-    .bubu-btn.active {
+    .pill-btn.active {
       background: #33221d;
       border-color: var(--accent);
       color: var(--accent);
     }
 
-    .sub { color: var(--muted); font-size: 0.85rem; text-align: center; max-width: 380px; }
+    .sub { color: var(--muted); font-size: 0.82rem; text-align: center; max-width: 380px; }
 
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 10px 12px;
       width: 100%;
       max-width: 380px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .row { display: flex; gap: 8px; align-items: center; }
     button {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 10px 14px;
+      padding: 9px 12px;
       border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       flex: 1;
       transition: opacity 0.15s;
     }
@@ -95,11 +99,11 @@
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 10px;
+      padding: 9px;
       border-radius: 8px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       text-transform: uppercase;
-      width: 130px;
+      width: 125px;
       text-align: center;
       letter-spacing: 2px;
     }
@@ -111,21 +115,21 @@
       gap: 8px;
       background: var(--bg);
       border: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 7px 12px;
       border-radius: 8px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--accent);
     }
 
     .status {
       text-align: center;
       font-weight: 600;
-      padding: 8px 16px;
+      padding: 7px 16px;
       border-radius: 99px;
       background: var(--surface);
       border: 1px solid var(--border);
-      font-size: 0.95rem;
-      min-height: 38px;
+      font-size: 0.92rem;
+      min-height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -136,7 +140,7 @@
       box-shadow: 0 0 14px rgba(217, 119, 87, 0.25);
     }
 
-    /* Fixed-shape 3x3 board */
+    /* Fixed-shape Board (supports 3x3 and 4x4) */
     .board {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -150,6 +154,12 @@
       border-radius: 16px;
       border: 1px solid var(--border);
     }
+    .board.grid-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      padding: 10px;
+    }
     .cell {
       background: var(--cell);
       border-radius: 12px;
@@ -160,6 +170,7 @@
       min-width: 0;
       min-height: 0;
     }
+    .board.grid-4 .cell { border-radius: 9px; }
     .cell:hover { border-color: #555; }
     .cell.valid { border-color: var(--accent); background: #2f2824; }
     .cell.win { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.25); }
@@ -194,12 +205,27 @@
       color: #444;
       box-shadow: 0 6px 12px rgba(0,0,0,0.4);
     }
+
+    /* 3x3 Board piece sizes */
     .board .piece.s1 { width: 34px; height: 34px; font-size: 0.72rem; }
     .board .piece.s2 { width: 56px; height: 56px; font-size: 0.9rem; }
     .board .piece.s3 { width: 78px; height: 78px; font-size: 1.15rem; }
+
+    /* 4x4 Board piece sizes */
+    .board.grid-4 .piece.s1 { width: 22px; height: 22px; font-size: 0.62rem; border-width: 2px; }
+    .board.grid-4 .piece.s2 { width: 35px; height: 35px; font-size: 0.72rem; border-width: 2px; }
+    .board.grid-4 .piece.s3 { width: 48px; height: 48px; font-size: 0.82rem; }
+    .board.grid-4 .piece.s4 { width: 62px; height: 62px; font-size: 0.92rem; }
+
+    /* Bubu mode board font sizes */
     body.bubu .board .piece.s1 { font-size: 0.95rem; }
     body.bubu .board .piece.s2 { font-size: 1.35rem; }
     body.bubu .board .piece.s3 { font-size: 1.85rem; }
+    body.bubu .board.grid-4 .piece.s1 { font-size: 0.72rem; }
+    body.bubu .board.grid-4 .piece.s2 { font-size: 1.0rem; }
+    body.bubu .board.grid-4 .piece.s3 { font-size: 1.3rem; }
+    body.bubu .board.grid-4 .piece.s4 { font-size: 1.65rem; }
+
     .board .piece.selected {
       box-shadow: 0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,0.6);
       transform: translate(-50%, -50%) scale(1.05);
@@ -212,10 +238,10 @@
       align-items: center;
       width: 100%;
       max-width: 380px;
-      height: 78px;
+      height: 76px;
       flex-shrink: 0;
       background: var(--surface);
-      padding: 10px 12px;
+      padding: 8px 12px;
       border-radius: 14px;
       border: 2px solid var(--border);
       gap: 8px;
@@ -227,9 +253,9 @@
       box-shadow: 0 0 16px rgba(217, 119, 87, 0.25);
     }
     .dock-label {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--muted);
-      width: 72px;
+      width: 68px;
       flex-shrink: 0;
       font-weight: 600;
     }
@@ -243,18 +269,22 @@
       justify-content: flex-start;
       flex: 1;
       min-width: 0;
-      height: 60px;
+      height: 58px;
       padding: 0 4px;
       overflow-x: auto;
       scrollbar-width: none;
     }
     .pieces-row::-webkit-scrollbar { display: none; }
-    .pieces-row .piece.s3 { width: 48px; height: 48px; font-size: 0.85rem; }
-    .pieces-row .piece.s2 { width: 36px; height: 36px; font-size: 0.75rem; }
-    .pieces-row .piece.s1 { width: 26px; height: 26px; font-size: 0.65rem; }
-    body.bubu .pieces-row .piece.s3 { font-size: 1.3rem; }
-    body.bubu .pieces-row .piece.s2 { font-size: 1rem; }
-    body.bubu .pieces-row .piece.s1 { font-size: 0.8rem; }
+    .pieces-row .piece.s4 { width: 46px; height: 46px; font-size: 0.82rem; }
+    .pieces-row .piece.s3 { width: 42px; height: 42px; font-size: 0.8rem; }
+    .pieces-row .piece.s2 { width: 33px; height: 33px; font-size: 0.72rem; }
+    .pieces-row .piece.s1 { width: 25px; height: 25px; font-size: 0.64rem; }
+
+    body.bubu .pieces-row .piece.s4 { font-size: 1.3rem; }
+    body.bubu .pieces-row .piece.s3 { font-size: 1.15rem; }
+    body.bubu .pieces-row .piece.s2 { font-size: 0.92rem; }
+    body.bubu .pieces-row .piece.s1 { font-size: 0.75rem; }
+
     .pieces-row .piece { cursor: pointer; }
     .pieces-row .piece.selected {
       box-shadow: 0 0 0 3px var(--accent), 0 6px 12px rgba(0,0,0,0.6);
@@ -263,18 +293,21 @@
 
     @media (max-width: 380px) {
       .board { width: 300px; height: 300px; gap: 8px; padding: 10px; }
+      .board.grid-4 { gap: 6px; padding: 8px; }
       .board .piece.s1 { width: 30px; height: 30px; }
       .board .piece.s2 { width: 50px; height: 50px; }
       .board .piece.s3 { width: 70px; height: 70px; }
+      .board.grid-4 .piece.s1 { width: 20px; height: 20px; }
+      .board.grid-4 .piece.s2 { width: 31px; height: 31px; }
+      .board.grid-4 .piece.s3 { width: 43px; height: 43px; }
+      .board.grid-4 .piece.s4 { width: 55px; height: 55px; }
       .dock { padding: 8px 10px; gap: 6px; }
-      .dock-label { width: 62px; font-size: 0.72rem; }
+      .dock-label { width: 60px; font-size: 0.72rem; }
       .pieces-row { gap: 5px; }
-      .pieces-row .piece.s3 { width: 42px; height: 42px; font-size: 0.78rem; }
-      .pieces-row .piece.s2 { width: 32px; height: 32px; font-size: 0.68rem; }
-      .pieces-row .piece.s1 { width: 24px; height: 24px; font-size: 0.62rem; }
-      body.bubu .pieces-row .piece.s3 { font-size: 1.15rem; }
-      body.bubu .pieces-row .piece.s2 { font-size: 0.9rem; }
-      body.bubu .pieces-row .piece.s1 { font-size: 0.72rem; }
+      .pieces-row .piece.s4 { width: 42px; height: 42px; }
+      .pieces-row .piece.s3 { width: 38px; height: 38px; }
+      .pieces-row .piece.s2 { width: 30px; height: 30px; }
+      .pieces-row .piece.s1 { width: 23px; height: 23px; }
     }
   </style>
 </head>
@@ -282,9 +315,13 @@
 
   <div class="top-bar">
     <h1>Gobblet</h1>
-    <button class="bubu-btn" id="bubuBtn" onclick="toggleBubu()">Bubu</button>
+    <div class="top-controls">
+      <button class="pill-btn active" id="mode3Btn" onclick="switchGridSize(3)">3×3</button>
+      <button class="pill-btn" id="mode4Btn" onclick="switchGridSize(4)">4×4</button>
+      <button class="pill-btn" id="bubuBtn" onclick="toggleBubu()">Bubu</button>
+    </div>
   </div>
-  <p class="sub">Bigger pieces can cover smaller ones. Get 3 in a row to win.</p>
+  <p class="sub" id="subText">Bigger pieces can cover smaller ones. Get 3 in a row to win.</p>
 
   <div class="panel">
     <div class="row">
@@ -318,11 +355,9 @@
   </div>
 
 <script>
-  let board = Array.from({ length: 9 }, () => []);
-  let reserves = {
-    black: [3, 3, 2, 2, 1, 1],
-    white: [3, 3, 2, 2, 1, 1]
-  };
+  let gridSize = 3; // 3 or 4
+  let board = [];
+  let reserves = { black: [], white: [] };
   let turn = 'black';
   let selected = null;
   let winner = null;
@@ -339,19 +374,32 @@
   const CHANNEL_PREFIX = 'gobblet_vinitp866_room_';
 
   const BUBU_ICONS = {
-    white: { 1: '🩲', 2: '🩳', 3: '👖' },
-    black: { 1: '👙', 2: '🩱', 3: '👗' }
+    white: { 1: '🩲', 2: '🩳', 3: '👖', 4: '🧥' },
+    black: { 1: '👙', 2: '🩱', 3: '👗', 4: '👘' }
   };
 
-  const LINES = [
-    [0,1,2],[3,4,5],[6,7,8],
-    [0,3,6],[1,4,7],[2,5,8],
-    [0,4,8],[2,4,6]
-  ];
+  function getWinLines(n) {
+    const lines = [];
+    for (let r = 0; r < n; r++) {
+      lines.push(Array.from({ length: n }, (_, c) => r * n + c));
+    }
+    for (let c = 0; c < n; c++) {
+      lines.push(Array.from({ length: n }, (_, r) => r * n + c));
+    }
+    lines.push(Array.from({ length: n }, (_, i) => i * n + i));
+    lines.push(Array.from({ length: n }, (_, i) => i * n + (n - 1 - i)));
+    return lines;
+  }
+
+  function initialReserves(n) {
+    return n === 4
+      ? [4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1]
+      : [3, 3, 2, 2, 1, 1];
+  }
 
   function pieceLabel(player, size) {
     if (bubuMode) return BUBU_ICONS[player][size];
-    return size === 3 ? 'L' : size === 2 ? 'M' : 'S';
+    return size === 4 ? 'XL' : size === 3 ? 'L' : size === 2 ? 'M' : 'S';
   }
 
   function toggleBubu() {
@@ -361,9 +409,22 @@
     render();
   }
 
+  function switchGridSize(n, broadcast = true) {
+    if (myRole === 'white' && broadcast) return; // Host controls board size in online room
+    gridSize = n;
+    document.getElementById('mode3Btn').classList.toggle('active', n === 3);
+    document.getElementById('mode4Btn').classList.toggle('active', n === 4);
+    document.getElementById('subText').textContent =
+      `Bigger pieces can cover smaller ones. Get ${n} in a row to win.`;
+    resetState();
+    if (broadcast && myRole === 'black') {
+      sendPacket({ type: 'MODE', gridSize: n });
+    }
+  }
+
   function topPiece(cellIdx) {
     const stack = board[cellIdx];
-    return stack.length ? stack[stack.length - 1] : null;
+    return stack && stack.length ? stack[stack.length - 1] : null;
   }
 
   function canPlace(targetIdx, size) {
@@ -425,12 +486,11 @@
 
   function checkWinner() {
     let found = [];
-    for (const line of LINES) {
-      const p0 = topPiece(line[0]);
-      const p1 = topPiece(line[1]);
-      const p2 = topPiece(line[2]);
-      if (p0 && p1 && p2 && p0.player === p1.player && p1.player === p2.player) {
-        found.push({ player: p0.player, line });
+    const lines = getWinLines(gridSize);
+    for (const line of lines) {
+      const pieces = line.map(idx => topPiece(idx));
+      if (pieces.every(p => p && p.player === pieces[0].player)) {
+        found.push({ player: pieces[0].player, line });
       }
     }
     if (found.length) {
@@ -442,8 +502,11 @@
   }
 
   function resetState() {
-    board = Array.from({ length: 9 }, () => []);
-    reserves = { black: [3, 3, 2, 2, 1, 1], white: [3, 3, 2, 2, 1, 1] };
+    board = Array.from({ length: gridSize * gridSize }, () => []);
+    reserves = {
+      black: initialReserves(gridSize),
+      white: initialReserves(gridSize)
+    };
     turn = 'black';
     selected = null;
     winner = null;
@@ -512,12 +575,18 @@
         if (pkt.type === 'JOIN') {
           connected = true;
           setRoomUI(`Connected! Room: <b>${code}</b> (Black)`, true);
-          sendPacket({ type: 'ACK' });
+          sendPacket({ type: 'ACK', gridSize });
           render();
         } else if (pkt.type === 'ACK') {
           connected = true;
           setRoomUI(`Connected to <b>${code}</b>! (White)`, true);
-          render();
+          if (pkt.gridSize && pkt.gridSize !== gridSize) {
+            switchGridSize(pkt.gridSize, false);
+          } else {
+            render();
+          }
+        } else if (pkt.type === 'MODE') {
+          switchGridSize(pkt.gridSize, false);
         } else if (pkt.type === 'MOVE') {
           applyMove(pkt.move, pkt.targetIdx, false);
         } else if (pkt.type === 'RESET') {
@@ -597,8 +666,11 @@
     renderDock('bottomDock', 'bottomLabel', 'bottomReserve', bottomPlayer);
 
     const boardEl = document.getElementById('board');
+    boardEl.classList.toggle('grid-4', gridSize === 4);
     boardEl.innerHTML = '';
-    for (let i = 0; i < 9; i++) {
+    const totalCells = gridSize * gridSize;
+
+    for (let i = 0; i < totalCells; i++) {
       const cell = document.createElement('div');
       const isValid = selected && !winner && canPlace(i, selected.size) && !(selected.source === 'board' && selected.index === i);
       cell.className = `cell ${isValid ? 'valid' : ''} ${winLine.includes(i) ? 'win' : ''}`;
@@ -621,7 +693,7 @@
     if (myRole) sendPacket({ type: 'RESET' });
   }
 
-  render();
+  resetState();
 </script>
 </body>
 </html>
