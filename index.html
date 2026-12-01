@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gobblet — Nested Tic-Tac-Toe</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #141413;
+      --surface: #1f1e1c;
+      --cell: #2a2926;
+      --border: #3a3834;
+      --text: #f4f1ea;
+      --muted: #9a958c;
+      --accent: #d97757;
+      --black-piece: #181818;
+      --black-ring: #525252;
+      --white-piece: #f5f0e6;
+      --white-ring: #d6cfc2;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    h1 { font-size: 1.5rem; letter-spacing: 0.5px; }
+    .sub { color: var(--muted); font-size: 0.85rem; text-align: center; max-width: 380px; }
+
+    /* Lobby / Online Controls */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row { display: flex; gap: 8px; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+      flex: 1;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: var(--cell); border: 1px solid var(--border); color: var(--text); }
+    input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      width: 130px;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+
+    .status {
+      text-align: center;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+
+    /* Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 360px;
+      aspect-ratio: 1;
+      background: var(--surface);
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+    }
+    .cell {
+      background: var(--cell);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.1s, border-color 0.15s;
+      border: 2px solid transparent;
+    }
+    .cell:hover { border-color: #555; }
+    .cell.valid { border-color: var(--accent); background: #2f2824; }
+    .cell.win { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.25); }
+
+    /* Pieces */
+    .piece {
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      transition: transform 0.15s, box-shadow 0.15s;
+      user-select: none;
+    }
+    .piece.black {
+      background: radial-gradient(circle at 30% 30%, #3a3a3a, var(--black-piece));
+      border: 3px solid var(--black-ring);
+      color: #aaa;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.6);
+    }
+    .piece.white {
+      background: radial-gradient(circle at 30% 30%, #ffffff, var(--white-piece));
+      border: 3px solid var(--white-ring);
+      color: #555;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+    }
+    .piece.s1 { width: 38px; height: 38px; font-size: 0.7rem; }
+    .piece.s2 { width: 62px; height: 62px; font-size: 0.8rem; }
+    .piece.s3 { width: 86px; height: 86px; font-size: 0.9rem; }
+    .piece.selected {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+      transform: scale(1.06);
+    }
+
+    /* Reserves */
+    .dock {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .dock-label { font-size: 0.8rem; color: var(--muted); width: 70px; }
+    .pieces-row { display: flex; gap: 8px; align-items: center; justify-content: center; flex: 1; min-height: 68px; }
+    .pieces-row .piece.s3 { width: 58px; height: 58px; }
+    .pieces-row .piece.s2 { width: 44px; height: 44px; }
+    .pieces-row .piece.s1 { width: 30px; height: 30px; }
+    .pieces-row .piece { cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <h1>Gobblet</h1>
+  <p class="sub">Bigger pieces can cover smaller ones. Get 3 in a row to win.</p>
+
+  <!-- Multiplayer / Mode Bar -->
+  <div class="panel">
+    <div class="row">
+      <button id="createBtn" onclick="createRoom()">Play Online (Host)</button>
+      <button class="secondary" onclick="resetLocal()">Local 2P</button>
+    </div>
+    <div class="row">
+      <input id="codeInput" placeholder="CODE" maxlength="5" />
+      <button class="secondary" onclick="joinRoom()">Join Room</button>
+    </div>
+    <div id="roomInfo" style="font-size:0.85rem; color:var(--accent); text-align:center; display:none;"></div>
+  </div>
+
+  <div class="status" id="status">Black's Turn</div>
+
+  <!-- Off-White Reserve -->
+  <div class="dock">
+    <div class="dock-label" id="whiteLabel">Off-White</div>
+    <div class="pieces-row" id="whiteReserve"></div>
+  </div>
+
+  <!-- 3x3 Board -->
+  <div class="board" id="board"></div>
+
+  <!-- Black Reserve -->
+  <div class="dock">
+    <div class="dock-label" id="blackLabel">Black</div>
+    <div class="pieces-row" id="blackReserve"></div>
+  </div>
+
+<script>
+  // State: 9 cells, each is a stack of { player: 'black'|'white', size: 1|2|3 }
+  let board = Array.from({ length: 9 }, () => []);
+  let reserves = {
+    black: [3, 3, 2, 2, 1, 1],
+    white: [3, 3, 2, 2, 1, 1]
+  };
+  let turn = 'black';
+  let selected = null; // { source: 'reserve'|'board', index: number, size: number }
+  let winner = null;
+  let winLine = [];
+
+  // Online WebRTC state
+  let peer = null;
+  let conn = null;
+  let myRole = null; // 'black' | 'white' | null (local)
+
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  function topPiece(cellIdx) {
+    const stack = board[cellIdx];
+    return stack.length ? stack[stack.length - 1] : null;
+  }
+
+  function canPlace(targetIdx, size) {
+    const top = topPiece(targetIdx);
+    return !top || size > top.size;
+  }
+
+  function selectFromReserve(player, idx) {
+    if (winner || player !== turn) return;
+    if (myRole && myRole !== turn) return;
+    selected = { source: 'reserve', index: idx, size: reserves[player][idx] };
+    render();
+  }
+
+  function handleCellClick(cellIdx) {
+    if (winner) return;
+    if (myRole && myRole !== turn) return;
+
+    const top = topPiece(cellIdx);
+
+    // If a piece is selected, try placing/moving it here
+    if (selected) {
+      // Deselect if clicking the same board piece
+      if (selected.source === 'board' && selected.index === cellIdx) {
+        selected = null;
+        render();
+        return;
+      }
+
+      if (canPlace(cellIdx, selected.size)) {
+        applyMove(selected, cellIdx, true);
+        return;
+      }
+    }
+
+    // Otherwise, select own top piece on the board to move it
+    if (top && top.player === turn) {
+      selected = { source: 'board', index: cellIdx, size: top.size };
+      render();
+    }
+  }
+
+  function applyMove(move, targetIdx, broadcast) {
+    if (move.source === 'reserve') {
+      reserves[turn].splice(move.index, 1);
+      board[targetIdx].push({ player: turn, size: move.size });
+    } else {
+      const piece = board[move.index].pop();
+      board[targetIdx].push(piece);
+    }
+
+    selected = null;
+    checkWinner();
+    if (!winner) {
+      turn = turn === 'black' ? 'white' : 'black';
+    }
+    render();
+
+    if (broadcast && conn && conn.open) {
+      conn.send({ type: 'MOVE', move, targetIdx });
+    }
+  }
+
+  function checkWinner() {
+    // Check both players (moving a piece can uncover an opponent's 3-in-a-row)
+    let found = [];
+    for (const line of LINES) {
+      const p0 = topPiece(line[0]);
+      const p1 = topPiece(line[1]);
+      const p2 = topPiece(line[2]);
+      if (p0 && p1 && p2 && p0.player === p1.player && p1.player === p2.player) {
+        found.push({ player: p0.player, line });
+      }
+    }
+    if (found.length) {
+      // If uncovering created a win for the opponent, they win; otherwise current player wins
+      const oppWin = found.find(w => w.player !== turn);
+      const result = oppWin || found[0];
+      winner = result.player;
+      winLine = result.line;
+    }
+  }
+
+  function resetState() {
+    board = Array.from({ length: 9 }, () => []);
+    reserves = { black: [3, 3, 2, 2, 1, 1], white: [3, 3, 2, 2, 1, 1] };
+    turn = 'black';
+    selected = null;
+    winner = null;
+    winLine = [];
+    render();
+  }
+
+  function resetLocal() {
+    if (peer) { peer.destroy(); peer = null; conn = null; }
+    myRole = null;
+    document.getElementById('roomInfo').style.display = 'none';
+    resetState();
+  }
+
+  // --- PeerJS Online Setup ---
+  function createRoom() {
+    resetLocal();
+    const code = Math.random().toString(36).substring(2, 7).toUpperCase();
+    const info = document.getElementById('roomInfo');
+    info.style.display = 'block';
+    info.textContent = 'Creating room...';
+
+    peer = new Peer('gobblet-' + code);
+    peer.on('open', () => {
+      myRole = 'black';
+      info.innerHTML = `Room Code: <b>${code}</b> — Send this to her! (You are Black)`;
+      render();
+    });
+    peer.on('connection', (connection) => {
+      conn = connection;
+      setupConnection();
+      info.innerHTML = `Connected! Room: <b>${code}</b> — You are Black`;
+    });
+  }
+
+  function joinRoom() {
+    const code = document.getElementById('codeInput').value.trim().toUpperCase();
+    if (!code) return;
+    resetLocal();
+    const info = document.getElementById('roomInfo');
+    info.style.display = 'block';
+    info.textContent = 'Connecting...';
+
+    peer = new Peer();
+    peer.on('open', () => {
+      conn = peer.connect('gobblet-' + code);
+      myRole = 'white';
+      setupConnection();
+      conn.on('open', () => {
+        info.innerHTML = `Connected to <b>${code}</b>! You are Off-White`;
+        render();
+      });
+    });
+  }
+
+  function setupConnection() {
+    conn.on('data', (data) => {
+      if (data.type === 'MOVE') {
+        applyMove(data.move, data.targetIdx, false);
+      } else if (data.type === 'RESET') {
+        resetState();
+      }
+    });
+  }
+
+  function render() {
+    // Status text
+    const statusEl = document.getElementById('status');
+    const name = p => p === 'black' ? 'Black' : 'Off-White';
+    if (winner) {
+      statusEl.innerHTML = `${name(winner)} Wins! <button style="margin-left:10px;padding:4px 10px;font-size:0.8rem;" onclick="triggerRematch()">Rematch</button>`;
+    } else if (myRole) {
+      statusEl.textContent = turn === myRole ? `Your Turn (${name(myRole)})` : `Waiting for ${name(turn)}...`;
+    } else {
+      statusEl.textContent = `${name(turn)}'s Turn`;
+    }
+
+    document.getElementById('blackLabel').textContent = myRole === 'black' ? 'Black (You)' : 'Black';
+    document.getElementById('whiteLabel').textContent = myRole === 'white' ? 'Off-White (You)' : 'Off-White';
+
+    // Render Reserves
+    ['black', 'white'].forEach(player => {
+      const container = document.getElementById(player + 'Reserve');
+      container.innerHTML = '';
+      reserves[player].forEach((size, idx) => {
+        const el = document.createElement('div');
+        const isSel = selected && selected.source === 'reserve' && turn === player && selected.index === idx;
+        el.className = `piece ${player} s${size} ${isSel ? 'selected' : ''}`;
+        el.textContent = size === 3 ? 'L' : size === 2 ? 'M' : 'S';
+        el.onclick = () => selectFromReserve(player, idx);
+        container.appendChild(el);
+      });
+    });
+
+    // Render Board
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+      const cell = document.createElement('div');
+      const isValid = selected && !winner && canPlace(i, selected.size) && !(selected.source === 'board' && selected.index === i);
+      cell.className = `cell ${isValid ? 'valid' : ''} ${winLine.includes(i) ? 'win' : ''}`;
+      cell.onclick = () => handleCellClick(i);
+
+      const top = topPiece(i);
+      if (top) {
+        const p = document.createElement('div');
+        const isSel = selected && selected.source === 'board' && selected.index === i;
+        p.className = `piece ${top.player} s${top.size} ${isSel ? 'selected' : ''}`;
+        p.textContent = top.size === 3 ? 'L' : top.size === 2 ? 'M' : 'S';
+        cell.appendChild(p);
+      }
+      boardEl.appendChild(cell);
+    }
+  }
+
+  function triggerRematch() {
+    resetState();
+    if (conn && conn.open) conn.send({ type: 'RESET' });
+  }
+
+  render();
+</script>
+</body>
+</html>
